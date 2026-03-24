@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:sftp="http://www.mulesoft.org/schema/mule/sftp" xmlns:ftp="http://www.mulesoft.org/schema/mule/ftp"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:db="http://www.mulesoft.org/schema/mule/db" xmlns:file="http://www.mulesoft.org/schema/mule/file" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/file http://www.mulesoft.org/schema/mule/file/current/mule-file.xsd
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/ftp http://www.mulesoft.org/schema/mule/ftp/current/mule-ftp.xsd
+http://www.mulesoft.org/schema/mule/sftp http://www.mulesoft.org/schema/mule/sftp/current/mule-sftp.xsd">
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="3d69e754-e18a-48c3-86e1-eb2f3415a2c3" >
+		<http:listener-connection host="0.0.0.0" port="8081" />
+	</http:listener-config>
+	<db:config name="Database_Config" doc:name="Database Config" doc:id="e3349afb-9efe-45bb-8575-1b64158118b2" >
+		<db:my-sql-connection host="localhost" port="3306" user="root" password="root" />
+	</db:config>
+	<file:config name="File_Config" doc:name="File Config" doc:id="38ab8e7d-262f-4015-8496-538409811f9f" >
+		<file:connection workingDir="C:\Users\craft\OneDrive\Pictures\Another" />
+	</file:config>
+	<sftp:config name="SFTP_Config" doc:name="SFTP Config" doc:id="e051b6ef-e13f-4eea-93cb-bcec2ab16579" >
+		<sftp:connection workingDir="Craft" host="us-east-1.sftpcloud.io" username="37b2bf708f9d48c0b8f6d68fa664e624" password="3MmaqIQTZdOsVHfPAVB3UEr1C3Yq9rKH" />
+	</sftp:config>
+	<flow name="fileprojectFlow" doc:id="815df8ce-4059-407a-b7bb-ec9cb27cb51b" >
+		<http:listener doc:name="Listener" doc:id="982468bb-4aba-4135-8265-65479055ef95" config-ref="HTTP_Listener_config" path="/create"/>
+		<file:create-directory doc:name="Create directory" doc:id="75001c59-c274-496e-b4ce-a77c4b9be87f" directoryPath="C:\Users\craft\OneDrive\Pictures\Mintesnot"/>
+	</flow>
+	<flow name="fileprojectFlow1" doc:id="08891580-da91-45d7-9cec-f420bf022e67" >
+		<http:listener doc:name="Listener" doc:id="9723fc03-5c65-449d-ae03-9ca139bd433b" config-ref="HTTP_Listener_config" path="/write"/>
+		<file:write doc:name="Write" doc:id="764a4d75-1ec9-457c-8549-73c6769db4bc" path="employees.json" mode="APPEND" lock="true" config-ref="File_Config">
+		</file:write>
+	</flow>
+	<flow name="fileprojectFlow2" doc:id="44e2d68c-15a1-4f1c-9c15-247ec3da4cdf" >
+		<http:listener doc:name="Listener" doc:id="94e3d835-093d-4f14-8d74-6a42662aedfd" config-ref="HTTP_Listener_config" path="/read"/>
+		<file:read doc:name="Read" doc:id="29b48dc5-79cb-4107-be7c-83445167562a" path="C:\Users\craft\OneDrive\Pictures\Another\craft.json"/>
+		<ee:transform doc:name="Transform Message" doc:id="3b9b1931-4471-4a50-aaa4-9a143594adf4" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<foreach doc:name="For Each" doc:id="a37c7b1d-2fe3-411d-97e7-89a7bf5ae9c4" >
+			<db:insert doc:name="Insert" doc:id="9680c278-087a-4ddd-8152-693f365e66c1" config-ref="Database_Config">
+				<db:sql ><![CDATA[insert into craftsoft.product_backup values (:id, :name, :description, :price, :stock_quantity, :category, :created_at, :updated_at)]]></db:sql>
+				<db:input-parameters ><![CDATA[#[{
+	id: payload.id,
+	name: payload.name,
+	description: payload.description,
+	price: payload.price,
+	stock_quantity: payload.stock_quantity,
+	category: payload.category,
+	created_at: payload.created_at,
+	updated_at: payload.updated_at
+	
+}]]]></db:input-parameters>
+			</db:insert>
+		</foreach>
+	</flow>
+	<flow name="fileprojectFlow3" doc:id="bf02f3e2-32a5-4ae7-a1d4-49c461925806" >
+		<http:listener doc:name="Listener" doc:id="b1081d01-f2fa-4ad7-a4c9-5153b032f7b7" config-ref="HTTP_Listener_config" path="/list"/>
+		<file:list doc:name="List" doc:id="090db14c-ce5b-4865-b830-e68712c5eda7" directoryPath="C:\Users\craft\OneDrive\Pictures\Another" recursive="true">
+			<file:matcher directories="EXCLUDE" regularFiles="REQUIRE" />
+		</file:list>
+		<ee:transform doc:name="Transform Message" doc:id="9792d87b-5d96-4394-8afd-2d0c6ce2b484" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+	"AccessTime": payload.attributes.lastAccessTime,
+	"Size": payload.attributes.size,
+	"Folder": payload.attributes.directory,
+	"FileName": payload.attributes.fileName
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+	</flow>
+	<flow name="fileprojectFlow4" doc:id="46ee39db-b1e0-4723-81bb-b1678d9f488b" >
+		<http:listener doc:name="Listener" doc:id="8a043e2c-b1f4-4eba-bee8-f45ce7261225" config-ref="HTTP_Listener_config" path="/copy"/>
+		<file:copy doc:name="Copy" doc:id="c73d804a-2552-40b0-abe2-2ab9ef3827bc" sourcePath="C:\Users\craft\OneDrive\Pictures\Another\employees.json" targetPath="C:\Users\craft\OneDrive\Pictures\Sample" renameTo="minte.json"/>
+	</flow>
+	<flow name="fileprojectFlow5" doc:id="34f2e5ec-2ddf-4535-bb86-bf07004c2d44" >
+		<http:listener doc:name="Listener" doc:id="6506208b-b308-4396-a049-8de7298d0814" config-ref="HTTP_Listener_config" path="/move"/>
+		<file:move doc:name="Move" doc:id="472890a1-e338-459c-977a-40cd23659462" sourcePath="C:\Users\craft\OneDrive\Pictures\Another\products.json" targetPath="C:\Users\craft\OneDrive\Pictures\Sample"/>
+	</flow>
+	<flow name="fileprojectFlow6" doc:id="e01d0420-9463-47d8-b5a7-8ac748e9251d" >
+		<http:listener doc:name="Listener" doc:id="fdb10963-c54e-4358-bab2-69c159b71ea3" config-ref="HTTP_Listener_config" path="/delete"/>
+		<file:delete doc:name="Delete" doc:id="62e2f77c-dd8f-4e32-9d3a-eb8688d22957" path="C:\Users\craft\OneDrive\Pictures\Another\employees.json"/>
+	</flow>
+	<flow name="fileprojectFlow9" doc:id="818e1e9f-4754-4c2f-b29e-746379bfcdab" >
+		<http:listener doc:name="Listener" doc:id="54ffbc8e-b4c6-40e5-9479-98b9cd5bc1ad" config-ref="HTTP_Listener_config" path="/sftpwrite"/>
+		<sftp:write doc:name="Write" doc:id="01f5b5e7-3c28-4987-b9c3-b61d9f03eb37" config-ref="SFTP_Config" path="employees.json"/>
+	</flow>
+	<flow name="fileprojectFlow7" doc:id="ec41ab5a-7b3d-4d9b-bead-c2512d103c91" >
+		<http:listener doc:name="Listener" doc:id="97f890bc-10e7-4bbe-a0a3-bfddc74b3bf0" config-ref="HTTP_Listener_config" path="/rename"/>
+		<file:rename doc:name="Rename" doc:id="b039f14f-c751-481b-8f30-4875c6ec6b4a" path="C:\Users\craft\OneDrive\Pictures\Another\craft.json" to="knowledge.json"/>
+	</flow>
+	<flow name="fileprojectFlow8" doc:id="0974ff5f-08e8-4e10-a8ee-b583673500bf" >
+		<file:listener doc:name="On New or Updated File" doc:id="b48b20f9-6abc-42e6-ab50-fade5f887458" directory="C:\Users\craft\OneDrive\Pictures\Sample" watermarkMode="MODIFIED_TIMESTAMP">
+			<scheduling-strategy >
+				<fixed-frequency />
+			</scheduling-strategy>
+		</file:listener>
+		<logger level="INFO" doc:name="Logger" doc:id="fd5a71cb-0482-41da-9ef0-9def12780596" message="#[payload]"/>
+	</flow>
+</mule>
